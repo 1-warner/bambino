@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-BAMBINO_REPO="${BAMBINO_REPO:-https://github.com/bambino-terminal/bambino.git}"
+BAMBINO_REPO="${BAMBINO_REPO:-https://github.com/1-warner/bambino.git}"
 
 DATA_DIR="${BAMBINO_DATA_DIR:-$HOME/.local/share/bambino}"
 CONFIG_DIR="${BAMBINO_CONFIG_DIR:-$HOME/.config/bambino}"

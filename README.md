@@ -27,7 +27,7 @@ You need Linux Mint or Ubuntu, about 6GB of free disk space, and 4GB of memory
 (8GB is more comfortable).
 
 ```bash
-git clone https://github.com/bambino-terminal/bambino.git
+git clone https://github.com/1-warner/bambino.git
 cd bambino
 ./install.sh
 ```
@@ -35,7 +35,7 @@ cd bambino
 Or, in one line:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bambino-terminal/bambino/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/1-warner/bambino/main/install.sh | bash
 ```
 
 The installer will:
@@ -305,3 +305,7 @@ The safety rules are the part most worth arguing about. If you think something
 on the Tier 1 allowlist shouldn't be, or something blocked should be allowed,
 open an issue — and please include the `bambino check "..."` output for the
 command in question.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Use it, change it, ship it.

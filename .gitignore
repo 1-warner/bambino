@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Model weights are downloaded by install.sh, never committed (3.3GB)
+*.gguf
+models/
+
+# Local state
+state.json

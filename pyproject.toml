@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bambino"
+version = "1.0.0"
+description = "A private, offline Linux terminal companion for beginners"
+readme = "README.md"
+requires-python = ">=3.8"
+# No runtime dependencies on purpose: the safety layer, the tier system and the
+# terminal front end are all standard library. The model runtime is installed
+# separately by install.sh so that Bambino still runs -- as a plain terminal --
+# on a machine where it could not be built.
+dependencies = []
+
+[project.scripts]
+bambino = "bambino.cli:main"
+
+[tool.setuptools]
+packages = ["bambino", "bambino.safety"]

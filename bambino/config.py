@@ -86,6 +86,7 @@ DEFAULTS = {
     "load_on_start": "true",
     "ai_prefix": "?",
     "shell_prefix": "!",
+    "health_check_days": "7",
     "offline_only": "true",
 }
 

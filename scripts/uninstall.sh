@@ -16,7 +16,8 @@ RC_FILE="$HOME/.bashrc"
 
 echo
 echo "This will remove:"
-echo "  $DATA_DIR      (the model, about 3.3GB, and the Python environment)"
+echo "  $DATA_DIR      (the model, about 3.3GB, the Python environment,"
+echo "                              and the two small files Bambino wrote)"
 echo "  $CONFIG_DIR    (your settings and safety rules)"
 echo "  $BIN_FILE"
 echo "  the Bambino block in $RC_FILE"

@@ -18,8 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from bambino.cli import _looks_like_a_command  # noqa: E402
 
-# Real programs on a stock Mint/Ubuntu machine, including the ones whose names
-# are also everyday words.
+# Real programs on a stock Debian, Mint or Ubuntu machine, including the ones
+# whose names are also everyday words.
 INSTALLED = {
     "ls", "cat", "grep", "find", "install", "test", "time", "free", "who",
     "make", "git", "df", "du", "ps", "apt", "sudo", "date", "file", "clear",

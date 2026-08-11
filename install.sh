@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Bambino installer -- Linux Mint and Ubuntu
+#  Bambino installer -- Debian, Linux Mint and Ubuntu
 #
 #    git clone <repo> && cd bambino && ./install.sh
 #  or
 #    curl -fsSL <raw-url>/install.sh | bash
 #
 #  What it does, in order:
-#    1. checks you are on Mint or Ubuntu
+#    1. checks you are on Debian, Mint or Ubuntu
 #    2. checks you have enough disk space and memory
 #    3. installs the bits it needs, quietly, with apt
 #    4. downloads the model (the one slow step -- you get a progress bar)
@@ -62,14 +62,15 @@ step "Checking your system"
 . /etc/os-release
 
 case "${ID:-unknown}" in
-  ubuntu|linuxmint) ;;
+  ubuntu|linuxmint|debian) ;;
   *)
     die "$(cat <<EOF
-Bambino v1.0 supports Linux Mint and Ubuntu only.
+Bambino v1.1 supports Debian, Linux Mint and Ubuntu only.
 This machine reports: ${PRETTY_NAME:-${ID:-unknown}}
 
-Other Debian-family systems, Fedora and the rest are planned for a later
-version. Nothing has been changed on your computer.
+Other Debian-family systems will very likely work, but nobody has tried them
+yet and this installer will not claim otherwise. Fedora and the rest are for a
+later version. Nothing has been changed on your computer.
 EOF
 )"
     ;;
@@ -104,8 +105,44 @@ fi
 step "Installing what Bambino needs"
 # -----------------------------------------------------------------------------
 
+# A stock Debian install often has no sudo at all, and frequently leaves the
+# first user out of the sudo group. Mint and Ubuntu users will never see either
+# of these; Debian users would otherwise hit a dead end with no way forward.
+ME="$(id -un)"
+if ! command -v sudo >/dev/null 2>&1; then
+  die "$(cat <<EOF
+this computer does not have 'sudo' installed, so Bambino cannot install the
+packages it needs.
+
+To fix it, become the root user and add yourself to the sudo group:
+
+    su -
+    apt install sudo
+    usermod -aG sudo $ME
+    exit
+
+Then log out and back in -- that last part matters, the group only takes
+effect on a fresh login -- and run ./install.sh again.
+EOF
+)"
+fi
+
 info "asking for your password so apt can install a few packages..."
-sudo -v || die "cannot continue without permission to install packages."
+if ! sudo -v; then
+  die "$(cat <<EOF
+cannot continue without permission to install packages.
+
+If it said '$ME is not in the sudoers file', become the root user and add
+yourself to the sudo group:
+
+    su -
+    usermod -aG sudo $ME
+    exit
+
+Then log out and back in, and run ./install.sh again.
+EOF
+)"
+fi
 
 APT_PACKAGES="python3 python3-venv python3-pip python3-dev build-essential cmake curl ca-certificates"
 

@@ -23,14 +23,22 @@ from .runtime import ModelRuntime, ModelUnavailable
 from .safety.checker import Checker, Decision, Verdict
 
 
+SCANNERS = ("clamscan", "clamdscan")
+
+
 class Engine:
     def __init__(self, settings: Settings, runtime: ModelRuntime, checker: Checker,
-                 shell: Shell, system_prompt: str):
+                 shell: Shell, system_prompt: str, on_scan_complete=None):
         self.settings = settings
         self.runtime = runtime
         self.checker = checker
         self.shell = shell
         self.system_prompt = system_prompt
+        # Called when a virus scan finishes, so the weekly health check knows
+        # one has happened. Passed in rather than imported: the engine has no
+        # business knowing where that gets written, and leaving it out -- as
+        # the tests do -- means nothing is written at all.
+        self.on_scan_complete = on_scan_complete
 
     # --- the two ways in ------------------------------------------------------
 
@@ -73,7 +81,16 @@ class Engine:
                 ui.dim("  Nothing was run.")
                 return
 
-        self.shell.run(command)
+        self._run(command)
+
+    # --- running --------------------------------------------------------------
+
+    def _run(self, command: str) -> int:
+        """The one place a checked command is handed to the shell."""
+        code = self.shell.run(command)
+        if code == 0 and self.on_scan_complete is not None and _is_a_scan(command):
+            self.on_scan_complete()
+        return code
 
     # --- model ----------------------------------------------------------------
 
@@ -100,7 +117,7 @@ class Engine:
             if why:
                 ui.note(why)
             ui.dim(f"  {verdict.command}")
-            self.shell.run(verdict.command)
+            self._run(verdict.command)
             return
 
         # Tier 2, or a Tier 1 action that fell off the allowlist: show it and
@@ -113,7 +130,7 @@ class Engine:
             ui.note(why)
         ui.command_line(verdict.command)
         if ui.ask_yes_no(f"this will {verdict.reason}. Should I go ahead?"):
-            self.shell.run(verdict.command)
+            self._run(verdict.command)
         else:
             ui.dim("  Left alone.")
 
@@ -133,7 +150,7 @@ class Engine:
         ).strip()
 
         if typed in ("y", "yes") or typed == verdict.command.strip():
-            self.shell.run(verdict.command)
+            self._run(verdict.command)
         else:
             ui.dim("  Nothing was run.")
 
@@ -154,3 +171,10 @@ class Engine:
     def _explain_block(self, verdict: Verdict) -> None:
         ui.refuse(f"no. That is {verdict.reason}.")
         ui.dim(f"  Blocked by rule '{verdict.rule_id}'. This one cannot be turned off.")
+
+
+def _is_a_scan(command: str) -> bool:
+    words = command.split()
+    if words and words[0] == "sudo":
+        words = words[1:]
+    return bool(words) and words[0] in SCANNERS

@@ -14,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import __version__, config, firstrun, tiers, ui
+from . import __version__, config, firstrun, health, tiers, ui
 from .config import Settings
 from .engine import Engine
 from .executor import Shell
@@ -62,6 +62,11 @@ HELP = """
       bambino pause           unloads the helper completely
       bambino resume          loads it again
 
+  The weekly look around:
+      bambino health          what it last found, and when it last looked
+      bambino health on/off   turn the weekly check on or off
+      bambino health now      look right now, and say what it finds
+
   Other things:
       bambino status          what is running, and which tier you are in
       bambino check "<cmd>"   ask the safety layer what it thinks of a command
@@ -89,6 +94,7 @@ class App:
             checker=self.checker,
             shell=self.shell,
             system_prompt=_read_system_prompt(),
+            on_scan_complete=health.note_scan,
         )
 
     # --- session --------------------------------------------------------------
@@ -98,6 +104,7 @@ class App:
             self.state = firstrun.run(self.state)
 
         self._greet()
+        self._health_on_open()
 
         if self.settings.bool("load_on_start", True) and not self.state.paused:
             self._preload()
@@ -134,6 +141,65 @@ class App:
             self.runtime.load()
         except ModelUnavailable as exc:
             ui.dim(f"bambino: {exc}")
+
+    # --- the weekly look around -----------------------------------------------
+
+    def _health_on_open(self) -> None:
+        """Say what last week's check found, then start this week's if it is due.
+
+        In that order, and never the other way round: the check runs in its own
+        short-lived process and its findings are read by the *next* terminal, so
+        nothing here waits on anything and nothing interrupts the user.
+        """
+        if not self.state.health_checks:
+            return
+
+        for message in health.take_report():
+            ui.note(message)
+
+        data = health.load()
+        if health.is_due(data, self._health_interval()):
+            health.claim(data)
+            health.start_background_run()
+
+    def _health_interval(self) -> int:
+        days = self.settings.int("health_check_days", 7)
+        return days if days > 0 else 7
+
+    def health(self, word: str = "") -> None:
+        word = word.strip().lower()
+
+        if word in ("on", "off"):
+            self.state.set_health_checks(word == "on")
+            if word == "on":
+                ui.note(f"I will look around once every {self._health_interval()} days "
+                        f"and mention anything worth knowing.")
+            else:
+                ui.note("I will stop looking around. Nothing else changes.")
+            return
+
+        if word == "now":
+            ui.dim("  looking...")
+            findings = health.run_and_record()
+            health.take_report()  # shown here, so do not show them again later
+            if not findings:
+                # Deliberately not "everything is up to date": a check that
+                # could not run also finds nothing, and Bambino does not give
+                # all-clears it has not earned.
+                ui.note("nothing worth mentioning.")
+                return
+            for finding in findings:
+                ui.note(finding.message)
+            return
+
+        if word:
+            ui.warn(f"I do not know 'bambino health {word}'. "
+                    f"Try 'bambino health' with on, off or now.")
+            return
+
+        for line in health.describe(health.load(), bool(self.state.health_checks),
+                                    self._health_interval()):
+            ui.say(line)
 
     # --- routing --------------------------------------------------------------
 
@@ -212,6 +278,8 @@ class App:
             self.state = firstrun.run(self.state)
         elif name == "check":
             self.check(" ".join(args))
+        elif name == "health":
+            self.health(args[0] if args else "")
         elif name in ("tier", "1", "2", "3"):
             self.switch_tier(args[0] if name == "tier" and args else name)
         elif name == "version":
@@ -251,6 +319,9 @@ class App:
                f"{' (loaded)' if self.runtime.loaded else ' (not loaded)'}")
         ui.say(f"  model     {self.settings.get('model_name')}")
         ui.say(f"  rules     {self.checker.rules.source}")
+        ui.say(f"  checks    "
+               f"{f'every {self._health_interval()} days' if self.state.health_checks else 'off'}"
+               f" ('bambino health' for what they found)")
         ui.say(f"  privacy   offline only; nothing is sent anywhere")
 
     def check(self, command: str) -> None:
@@ -324,6 +395,13 @@ def _looks_like_a_command(text: str, is_program=None) -> bool:
 def main(argv: list | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
 
+    # The weekly check, running as its own short-lived process. Handled before
+    # anything else is built because it needs none of it -- no model, no rules,
+    # no terminal -- and because it must never be able to print anything.
+    if argv and argv[0] == "_health-run":
+        health.run_and_record()
+        return 0
+
     try:
         app = App()
     except FileNotFoundError as exc:
@@ -362,6 +440,9 @@ def main(argv: list | None = None) -> int:
         return 0
     if command == "check":
         app.check(" ".join(argv[1:]))
+        return 0
+    if command == "health":
+        app.health(argv[1] if len(argv) > 1 else "")
         return 0
     if command == "tier":
         app.switch_tier(argv[1] if len(argv) > 1 else "")

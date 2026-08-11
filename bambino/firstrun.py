@@ -31,6 +31,20 @@ _SCREEN = """
   You can switch at any time by typing:  tier 1, tier 2 or tier 3
 """
 
+_HEALTH_SCREEN = """
+  One last thing.
+
+  Once a week, Bambino can have a quiet look at two things you would otherwise
+  have to remember yourself: whether software updates are waiting, and whether
+  your virus scanner is in good order. It mentions anything worth knowing the
+  next time you open a terminal, and it never fixes anything on its own.
+
+  It reads what is already on this disk. It makes no connection to the
+  internet to do it, and nothing about your computer leaves it.
+
+  You can change your mind later with:  bambino health on  /  bambino health off
+"""
+
 
 def run(state: State) -> State:
     ui.say(_SCREEN)
@@ -45,6 +59,11 @@ def run(state: State) -> State:
             ui.say("  Just the number, please.")
 
     state.tier = int(choice)
+
+    ui.say(_HEALTH_SCREEN)
+    state.health_checks = ui.ask_yes_no("shall I keep an eye on things?",
+                                        default_no=False)
+
     state.setup_done = True
     state.save()
 

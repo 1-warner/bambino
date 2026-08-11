@@ -17,14 +17,14 @@ lives on your hard drive; nothing you type, no file, no keystroke and nothing
 about your machine is ever sent anywhere. There is no account, no cloud, no
 telemetry, and no way for anyone to reach your computer through Bambino.
 
-Made for people who are new to Linux Mint or Ubuntu.
+Made for people who are new to Debian, Linux Mint or Ubuntu.
 
 ---
 
 ## Install it
 
-You need Linux Mint or Ubuntu, about 6GB of free disk space, and 4GB of memory
-(8GB is more comfortable).
+You need Debian, Linux Mint or Ubuntu, about 6GB of free disk space, and 4GB of
+memory (8GB is more comfortable).
 
 ```bash
 git clone https://github.com/1-warner/bambino.git
@@ -40,12 +40,13 @@ curl -fsSL https://raw.githubusercontent.com/1-warner/bambino/main/install.sh | 
 
 The installer will:
 
-1. check you are on Mint or Ubuntu, and stop politely if you are not,
+1. check you are on Debian, Mint or Ubuntu, and stop politely if you are not,
 2. check you have enough disk space and memory,
 3. install a few packages with `apt` (it asks for your password once),
 4. download the helper model, about 3.3GB — this is the slow part, and you get
    a progress bar,
-5. ask you one question: how much help do you want?
+5. ask you two questions: how much help do you want, and shall Bambino keep an
+   eye on the machine for you?
 
 Then open a new terminal. That's it.
 
@@ -136,6 +137,8 @@ bambino pause                    unload the helper and get the memory back
 bambino resume                   load it again
 bambino status                   what's running, and which tier you're in
 bambino check "rm -rf /"         ask the safety layer what it thinks, run nothing
+bambino health                   what the weekly check last found
+bambino health on / off / now    turn it on, off, or run it right now
 bambino help                     the short version of this page
 exit                             leave Bambino; your terminal stays open
 ```
@@ -151,6 +154,63 @@ bambino pause
 
 The model is unloaded completely. Your terminal carries on working normally.
 `bambino resume` brings it back, and it takes a few seconds to load.
+
+---
+
+## The weekly look around
+
+Once a week, Bambino can check two things you would otherwise have to remember
+yourself, and mention anything worth knowing the next time you open a terminal:
+
+```
+student@laptop:~$
+bambino 41 updates are waiting, 3 of them security ones. Say 'update everything' when you have a moment.
+```
+
+That's the whole feature. One or two lines, at the top of a terminal you were
+opening anyway, and nothing at all when there's nothing to say. It never
+interrupts you, never pops up mid-command, and never fixes anything by itself —
+if you want the updates, you ask for them like anything else, and the safety
+layer checks that command like any other.
+
+It looks at:
+
+- **whether updates are waiting**, and how many of those are security updates,
+- **whether your virus scanner is in good order** — but only if you've installed
+  one. Bambino won't nag you to install antivirus you may not need.
+
+You're asked whether you want this when you install Bambino, and you can change
+your mind whenever you like:
+
+```bash
+bambino health off
+```
+
+`bambino health` shows what it last found and when it last looked. `bambino
+health now` looks immediately instead of waiting for the week to be up.
+
+### How it does this without going online
+
+This is the part that matters, and it's worth being exact about.
+
+Your system already downloads a list of available packages on its own schedule —
+Debian, Mint and Ubuntu all do this daily, without Bambino's involvement. That
+list is a file on your disk. Bambino reads it. It does **not** refresh it, does
+not ask `apt` to refresh it, and makes no network connection of any kind. The
+command it runs is `apt-get upgrade -s`, where `-s` means *simulate*: it works
+out what would happen and prints it, downloading nothing and installing nothing.
+You can run it yourself, unplugged from the network, and see the same answer.
+
+Because the list is refreshed daily by your system rather than by Bambino, the
+count can occasionally be a few hours behind. That's the trade, and it's the
+right way round: a slightly stale number is worth more than a program that
+quietly phones out once a week.
+
+There's no daemon, no background service and no timer. When you open a terminal
+and a week has gone by, Bambino starts a small program that reads those files,
+writes down what it found, and exits — about a second, once a week. Nothing
+stays resident and nothing listens. The findings sit in a file until the *next*
+terminal opens, which is why you're never interrupted.
 
 ---
 
@@ -195,10 +255,20 @@ bambino check "sudo apt remove firefox"
 ## Privacy, in detail
 
 - The only time Bambino uses the internet is during install, to download the
-  model file from Hugging Face. After that it never connects to anything.
+  model file from Hugging Face. After that it never connects to anything. The
+  weekly check doesn't either — it reads package lists that are already on your
+  disk. See [above](#how-it-does-this-without-going-online).
 - Nothing you type is saved. There is no history file, no log of your questions,
-  and no memory between sessions. The only thing Bambino writes down is which
-  tier you picked and whether you paused it.
+  and no memory between sessions.
+- Bambino writes down five things, and this is the complete list: which tier you
+  picked, whether you paused it, whether you want the weekly check, the date it
+  last looked, and what it found (a number of updates, and whether your virus
+  scanner is up to date). If a virus scan finishes, it also keeps the date —
+  one date, overwritten each time, so it can tell you when the last one was.
+  All of it is in two small readable files under `~/.local/share/bambino/`,
+  and `bambino health off` stops the last four being written at all.
+- Everything above is about your machine, not about you. Nothing Bambino stores
+  records what you asked for, typed, ran or looked at.
 - The model runs on your processor, from a file on your disk. No API keys, no
   accounts, no sign-in.
 - Bambino cannot be reached from outside your computer. There is no server, no
@@ -211,6 +281,21 @@ bambino check "sudo apt remove firefox"
 **`./install.sh` says "permission denied".**
 The file needs to be marked as runnable: `chmod +x install.sh scripts/uninstall.sh`.
 Or just run `bash install.sh`.
+
+**On Debian: "this computer does not have 'sudo' installed", or "not in the
+sudoers file".**
+A stock Debian install often has neither. Become the root user and fix both at
+once, replacing `yourname` with your username:
+
+```bash
+su -
+apt install sudo
+usermod -aG sudo yourname
+exit
+```
+
+Then log out and back in — the group only takes effect on a fresh login — and
+run `./install.sh` again.
 
 **Bambino doesn't start when I open a terminal.**
 Check `~/.bashrc` still has the block marked `# >>> bambino >>>`. You can also
@@ -257,11 +342,12 @@ bambino/
   proposal.py               reads the model's reply; never trusts prose
   runtime.py                loading, unloading and running the model
   executor.py               runs commands; has no opinion about safety
-  state.py                  which tier, and is it paused
+  state.py                  which tier, paused, and weekly checks on or off
+  health.py                 the weekly look around; no model, no network
   safety/
     rules.py                reads safety_rules.conf
     checker.py              decides what runs. No AI in here at all.
-tests/                      76 tests, most of them about the safety layer
+tests/                      120 tests, most of them about the safety layer
 scripts/uninstall.sh
 ```
 
@@ -284,16 +370,22 @@ python3 -m unittest discover -s tests
 - **Model swapping:** the model is described entirely in `bambino.conf`. Pointing
   it at a different GGUF file is a config change, not a code change.
 
-### Not in version 1.0
+### New in version 1.1
+
+- **Debian**, alongside Mint and Ubuntu. They share `apt`, so this was mostly a
+  matter of the installer saying yes — plus a clearer way out when a bare Debian
+  install turns out to have no `sudo`, or hasn't put you in the `sudo` group.
+- **The weekly look around**, described [above](#the-weekly-look-around).
+
+### Not in version 1.1
 
 Left out on purpose, with the hooks in place to add them later:
 
 - chaining several commands into one request (v1 does exactly one command per
   request)
-- distributions other than Mint and Ubuntu
+- distributions outside the Debian family
 - command history and undo
 - remembering anything about you between sessions
-- background health checks — planned for v1.1
 - choosing a different model from a menu
 - Windows and PowerShell, which would be a separate project
 
